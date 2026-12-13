@@ -6713,3 +6713,20 @@ notify pgrst, 'reload schema';
 
 -- Vérification
 select entree_gratuite from public.crm_reglages where id = 1;
+
+
+-- =====================================================================
+--  Les ventes envoyées à Meta (fonction meta-vente, API Conversions)
+--  La fonction note ici ce qui est parti, pour ne jamais envoyer deux fois
+--  la même vente, et l'erreur si Meta refuse. Rejouable.
+-- =====================================================================
+
+alter table public.leads
+  add column if not exists meta_vente_valeur numeric,
+  add column if not exists meta_vente_at     timestamptz,
+  add column if not exists meta_vente_erreur text;
+
+comment on column public.leads.meta_vente_valeur is
+  'Montant de la vente déjà envoyé à Meta (API Conversions). Si cash_collecte devient plus grand (montée d''abonnement), seule la différence repart.';
+
+notify pgrst, 'reload schema';

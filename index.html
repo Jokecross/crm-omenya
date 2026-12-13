@@ -2603,7 +2603,7 @@ function bornesJour(decalage = 0){
   return [d.toISOString(), f.toISOString()];
 }
 
-const COLS = 'id,created_at,paye_at,first_name,last_name,email,phone,status,setter_id,follow_up_at,dials,cash_collecte,commission,notes,page_url,vivier,message_at,vague,formulaire_at,source,equipe,situation,ref,utm_source,utm_medium,utm_campaign,invite_token,acces_valide_at,rdv_at,rdv_fin_at,rdv_annule_at,invoices(created_at),enr:lead_calls(count)';
+const COLS = 'id,created_at,paye_at,first_name,last_name,email,phone,status,setter_id,follow_up_at,dials,cash_collecte,commission,notes,page_url,vivier,message_at,vague,formulaire_at,source,equipe,situation,ref,utm_source,utm_medium,utm_campaign,invite_token,acces_valide_at,rdv_at,rdv_fin_at,rdv_annule_at,meta_vente_valeur,meta_vente_at,meta_vente_erreur,invoices(created_at),enr:lead_calls(count)';
 
 /* Un lead qu'on a eu au téléphone doit avoir sa note et son
    enregistrement : c'est ce qui permet de reprendre le dossier et de
@@ -3299,7 +3299,7 @@ function dessinerPanneau(l){
       </div>
     </div>
 
-    ${aDroitAcces(l) ? `<div class="bloc"><div class="bloc-t">Accès à l'espace membre</div><div id="p-acces">${blocAcces(l)}</div></div>` : ''}
+    ${aDroitAcces(l) ? `<div class="bloc"><div class="bloc-t">Accès à l'espace membre</div><div id="p-acces">${blocAcces(l)}</div>${me.role === 'admin' ? blocMetaVente(l) : ''}</div>` : ''}
 
     <div class="bloc">
       <div class="bloc-t">Suivi</div>
@@ -3592,6 +3592,25 @@ async function prendreLead(lead){
   return true;
 }
 
+/* La vente envoyée à Meta (fonction meta-vente) : visible des admins. */
+function blocMetaVente(l){
+  if (l.meta_vente_erreur) return `<p class="skool-etat erreur">Meta : ${echap(l.meta_vente_erreur.slice(0, 160))}</p>`;
+  if (l.meta_vente_at && Number(l.meta_vente_valeur) >= Number(l.cash_collecte || 0))
+    return `<p class="skool-etat ok">✓ Vente envoyée à Meta (${dollars(l.meta_vente_valeur)}) le ${jourHeure(l.meta_vente_at)}</p>`;
+  return `<p class="skool-etat">Vente pas encore envoyée à Meta : elle part à l'enregistrement.</p>`;
+}
+
+/* Une vente enregistrée : la fonction meta-vente envoie à Meta les ventes
+   pas encore parties (celle-ci, et toute vente ratée avant). Sans attendre,
+   sans bloquer le sales : une erreur se voit sur la fiche. */
+function envoyerVentesMeta(){
+  if (!session || !session.access_token) return;
+  fetch(`${SUPABASE_URL}/functions/v1/meta-vente`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_ANON, Authorization: 'Bearer ' + session.access_token },
+  }).catch(() => {});
+}
+
 async function enregistrer(lead, discret = false){
   try {
     const maj = await api(`/rest/v1/leads?id=eq.${lead.id}`, {
@@ -3609,6 +3628,7 @@ async function enregistrer(lead, discret = false){
     });
     if (maj && maj[0]) Object.assign(lead, maj[0]);
     if (discret){ majCompteurs(); majContexte(); }
+    if (estVente(lead.status)) envoyerVentesMeta();
     return true;
   } catch (ex) {
     toast('Enregistrement impossible', true);

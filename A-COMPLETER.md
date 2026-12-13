@@ -19,6 +19,17 @@
 - [ ] Clé du rapport : `node scripts/cle-rapport.mjs`, puis la ligne SQL affichée.
 - [ ] Après les essais : `supabase/remise-a-zero.sql`.
 
+## Suivi Meta (pixel + API Conversions)
+- [x] 13/12/2026 : fonction `supabase/functions/meta-vente` déployée (Verify JWT activé) et colonnes
+      `meta_vente_*` ajoutées. À chaque vente enregistrée, le CRM l'appelle : la vraie valeur de la
+      vente part à Meta en « Purchase ». Les admins voient l'état sur la fiche.
+- [ ] Secrets Supabase (Edge Functions → Secrets) : `META_PIXEL_ID` et `META_CAPI_TOKEN`
+      `[À FOURNIR]`. Tant qu'ils manquent, la fonction ne fait rien ; dès qu'ils sont là, les ventes
+      des 7 derniers jours partent au prochain enregistrement.
+- [ ] Devise : `USD` par défaut. Si les ventes sont en dollars canadiens, ajouter le secret
+      `META_DEVISE` = `CAD`.
+- [ ] Même identifiant de pixel dans `Page de vente/reglages.js` → `PIXELS.meta`.
+
 ## Paiement Whop (19,99 €)
 - [ ] Plan Whop : aucun (entrée gratuite). À renseigner seulement si l'entrée devient payante.
 - [ ] Déployer `supabase/functions/whop-webhook` (Verify JWT **désactivé**), secret
