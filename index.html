@@ -3994,12 +3994,12 @@ function barreSemaine(min, max){
 /* ---- La grille d'un setter ----
    Ses dispos sont son agenda : la semaine de 8 h à 22 h, une case par
    appel. Une case = un appel de lancement (30 min par défaut, la durée
-   réglée dans le CRM), suivi de 15 min de pause. Un clic coche ou décoche
+   réglée dans le CRM), sans pause entre deux appels. Un clic coche ou décoche
    la case, « Tout le jour » et « Toute la semaine » cochent tout ; chaque
    changement s'enregistre aussitôt et part sur la page merci. En base,
    chaque case cochée est une dispo de la durée d'un appel : la page de
    réservation en tire exactement un créneau. */
-const GRILLE_PAUSE = 15, GRILLE_DEBUT = 8 * 60, GRILLE_FIN = 22 * 60;
+const GRILLE_PAUSE = 0, GRILLE_DEBUT = 8 * 60, GRILLE_FIN = 22 * 60;
 const dureeAppel = () => Number(reglagesCrm.rdv_duree_min) || 30;
 const pasGrille = () => dureeAppel() + GRILLE_PAUSE;
 // Les débuts des cases d'une journée, tant que l'appel finit avant 22 h.
@@ -4049,10 +4049,11 @@ function dessinerGrille(){
           tardifs ? ` (${tardifs} créneau${tardifs > 1 ? 'x' : ''} touché${tardifs > 1 ? 's' : ''} après la limite)` : ''}.`
       : `À remplir avant ${texteLimite(sem)}, ton heure (${echap(ville(monFuseau()))}).`}</p>
     <div class="grille-aide">
-      <b>Chaque case = un appel de lancement de ${duree} min</b>, par exemple ${plage(GRILLE_DEBUT)}. Entre deux cases,
-      ${GRILLE_PAUSE} min de pause : l'appel suivant est à ${versHeure(GRILLE_DEBUT + pasGrille())}.
+      <b>Chaque case = un appel de lancement de ${duree} min</b>, par exemple ${plage(GRILLE_DEBUT)}. ${GRILLE_PAUSE
+        ? `Entre deux cases, ${GRILLE_PAUSE} min de pause : l'appel suivant est à ${versHeure(GRILLE_DEBUT + pasGrille())}.`
+        : `Les appels s'enchaînent : le suivant est à ${versHeure(GRILLE_DEBUT + pasGrille())}.`}
       Clique sur une case pour te rendre dispo, reclique pour la retirer. C'est enregistré tout de suite,
-      et la case apparaît sur la page merci, où le lead qui vient de payer réserve son appel.
+      et la case apparaît sur la page de réservation, où la personne choisit son appel.
     </div>
     <div class="grille-outils">
       <p class="dispo-total">${total ? `<b>${total} appel${total > 1 ? 's' : ''} possible${total > 1 ? 's' : ''}</b> cette semaine · ${mesRdv.length} réservé${mesRdv.length > 1 ? 's' : ''}`
