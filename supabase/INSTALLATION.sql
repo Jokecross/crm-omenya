@@ -6730,3 +6730,73 @@ comment on column public.leads.meta_vente_valeur is
   'Montant de la vente déjà envoyé à Meta (API Conversions). Si cash_collecte devient plus grand (montée d''abonnement), seule la différence repart.';
 
 notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+--  La page de réservation publique (/rdv sur la page de vente)
+--  Un lien à partager : la personne choisit son créneau, laisse ses
+--  coordonnées, et l'appel tombe dans le calendrier du sales « sous
+--  calendrier ». Seuls les sales marqués prend_rdv sont proposés.
+--  Rejouable.
+-- =====================================================================
+
+alter table public.staff add column if not exists prend_rdv boolean not null default false;
+comment on column public.staff.prend_rdv is
+  'Ce sales travaille sous calendrier : ses dispos sont proposées sur la page de réservation. Les autres ne le sont jamais.';
+
+create or replace function public.rdv_setters_equipe()
+returns setof public.staff
+language sql stable security definer set search_path = public
+as $$
+  select s.* from public.staff s
+  where s.actif
+    and s.role = 'setter'
+    and s.prend_rdv
+    and 'starter' = any(coalesce(s.equipes, array[s.equipe]));
+$$;
+revoke all on function public.rdv_setters_equipe() from public, anon, authenticated;
+
+-- Tout en une fois : le lead est créé et son appel réservé, ou rien du
+-- tout (créneau pris entre-temps : la personne en choisit un autre). Le
+-- lead n'apparaît donc jamais dans les Leads du jour sans son rendez-vous.
+create or replace function public.rdv_prendre(
+  p_id uuid, p_prenom text, p_email text, p_tel text,
+  p_debut timestamptz, p_page text, p_suivi jsonb
+)
+returns jsonb
+language plpgsql volatile security definer set search_path = public
+as $$
+declare
+  s jsonb := coalesce(p_suivi, '{}'::jsonb);
+  c text := regexp_replace(coalesce(p_tel, ''), '\D', '', 'g');
+begin
+  if p_id is null or p_debut is null then
+    raise exception 'Choisis un créneau.' using errcode = 'P0001';
+  end if;
+  if char_length(trim(coalesce(p_prenom, ''))) < 2 then
+    raise exception 'Indique ton prénom.' using errcode = 'P0001';
+  end if;
+  if char_length(c) < 8 or char_length(c) > 15 then
+    raise exception 'Indique un numéro WhatsApp valide.' using errcode = 'P0001';
+  end if;
+  -- Un seul appel à venir par numéro.
+  if exists (select 1 from public.leads l
+              where regexp_replace(l.phone, '\D', '', 'g') = c
+                and l.rdv_at > now() and l.rdv_annule_at is null) then
+    raise exception 'Un appel est déjà réservé avec ce numéro. On t''appelle à l''heure prévue.' using errcode = 'P0001';
+  end if;
+
+  insert into public.leads (id, first_name, email, phone, page_url, source, vivier, equipe,
+                            ref, utm_source, utm_medium, utm_campaign, utm_content, utm_term)
+  values (p_id, left(trim(p_prenom), 80), left(trim(p_email), 160), left(trim(p_tel), 40),
+          left(p_page, 300), 'omenya', 'formulaire', 'starter',
+          left(s->>'ref', 120), left(s->>'utm_source', 120), left(s->>'utm_medium', 120),
+          left(s->>'utm_campaign', 120), left(s->>'utm_content', 120), left(s->>'utm_term', 120));
+
+  return public.rdv_reserver(p_id, p_debut);
+end;
+$$;
+revoke all on function public.rdv_prendre(uuid, text, text, text, timestamptz, text, jsonb) from public;
+grant execute on function public.rdv_prendre(uuid, text, text, text, timestamptz, text, jsonb) to anon, authenticated;
+
+notify pgrst, 'reload schema';
